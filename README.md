@@ -2,6 +2,10 @@
 
 **Turn Insta360 X5 360° footage into vertical 9:16 *and* landscape 16:9 videos from the command line, without Insta360 Studio.**
 
+![One Insta360 X5 recording on the High Line, NYC, reframed by pano360 into a little planet, 9:16 and 16:9](docs/pano360-demo.jpg)
+
+*One X5 recording of Heiner Radau drawing on the High Line, NYC: little planet, vertical, zoom into the drawing, landscape. All from the same `.insv`.*
+
 pano360 reads the raw `.insv` files straight from the camera (or any equirectangular `.mp4`) and renders
 1080×1920 (or 1920×1080, 1080×1080, 4K …) H.264 clips with a virtual camera move: pan, tilt, roll, zoom, little planet, tunnel transitions.
 It stitches the two lenses itself, can level the horizon from the X5's gyro data, stabilize the whole sphere
