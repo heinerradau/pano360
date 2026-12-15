@@ -311,3 +311,10 @@ a preview UI, translations. See [CONTRIBUTING.md](CONTRIBUTING.md); questions an
 ## License
 
 [MIT](LICENSE) © 2026 Heiner Radau
+
+For a short architectural shot that should stay still, use
+`{"mode":"architecture","lock_background":true,"rect":[0.1,0.12,0.8,0.33]}`.
+Choose a normalized rectangle on a fixed facade above traffic. Adjacent-frame
+feature tracking corrects translation, rotation and scale together with the
+vertical estimate. A failed track or excessive crop returns no plan. Review the
+shot and choose another region or cut. Leave locking off for intentional pans.

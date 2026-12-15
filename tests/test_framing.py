@@ -69,3 +69,15 @@ class FramingTests(unittest.TestCase):
         with patch.object(framing, 'plan', return_value=None):
             with self.assertRaises(ValueError):
                 framing.timeline(range(30), (300, 600), 10, opts, 30, None, lambda _: None)
+
+    def test_building_lock_rejects_lost_features_and_cancels_shake(self):
+        opts = dict(mode='architecture', lock_background=True)
+        im = np.zeros((480, 270, 3), np.uint8)
+        self.assertIsNone(framing.plan([im]*6, (270, 480), 24, opts))
+        im[60:205, 40:230] = np.random.default_rng(42).integers(
+            0, 256, (145, 190, 3), dtype=np.uint8)
+        shifts = [0, 4, 2, -3, 5, 1, -2]
+        frames = [np.roll(im, i, axis=1) for i in shifts]
+        moves = framing.plan(frames, (270, 480), 24, opts)
+        centers = [m @ [135+x, 137, 1] for x, m in zip(shifts, moves)]
+        self.assertLess(np.ptp(centers, axis=0).max(), .5)

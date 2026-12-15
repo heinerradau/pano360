@@ -79,11 +79,14 @@ def plan(frames, size, fps, options, reference=None):
             if not Path(model).is_file():
                 raise ValueError('Set PANO360_YUNET to a local YuNet ONNX file')
         detector = cv.FaceDetectorYN.create(str(model), '', (w, h), .65)
-    if mode == 'anchor':
-        x, y, rw, rh = cfg['rect']
+    lock = mode == 'architecture' and cfg.get('lock_background', False)
+    if mode == 'anchor' or lock:
+        x, y, rw, rh = cfg.get('rect', (.1, .12, .8, .33)) if lock else cfg['rect']
         if not (0 <= x < x+rw <= 1 and 0 <= y < y+rh <= 1):
             raise ValueError('rect must fit inside the frame')
         center = ((x + rw/2)*w, (y + rh/2)*h)
+    if lock:
+        center = (w/2, h/2)
     rows, edges, previous = [], [], None
     for i, frame in enumerate(frames):
         small = cv.resize(frame, (w, h), interpolation=cv.INTER_AREA)
@@ -94,18 +97,42 @@ def plan(frames, size, fps, options, reference=None):
             row = face_point(detector.detect(small)[1], w, h, previous)
             if row is not None:
                 previous = np.array(row[:2])
-        if mode == 'anchor':
+        if mode == 'anchor' or lock:
             gray = cv.cvtColor(small, cv.COLOR_BGR2GRAY)
             if i == 0:
-                ref = gray if reference is None else cv.cvtColor(
+                ref = gray if lock or reference is None else cv.cvtColor(
                     cv.resize(reference, (w, h), interpolation=cv.INTER_AREA), cv.COLOR_BGR2GRAY)
                 mask = np.zeros_like(gray)
                 mask[round(y*h):round((y+rh)*h), round(x*w):round((x+rw)*w)] = 255
                 points = cv.goodFeaturesToTrack(ref, 150, .01, 5, mask=mask)
-            row = track_anchor(ref, gray, points, center)
+            if lock:
+                # Match adjacent views to avoid confusing repeated windows
+                # when the camera travels several feature periods.
+                if i == 0:
+                    cumulative = np.eye(3)
+                    row = (*center, 0., 1.)
+                    lost = False
+                elif not lost:
+                    match = track_anchor(ref, gray, points, center)
+                    if match is None:
+                        lost = True
+                    else:
+                        x1, y1, angle, scale = match
+                        step = cv.getRotationMatrix2D(center, -angle, scale)
+                        step[:, 2] += np.array([x1, y1]) - center
+                        cumulative = np.vstack((step, [0, 0, 1])) @ cumulative
+                        a, b = cumulative[:2, 0]
+                        row = (*(cumulative[:2] @ [*center, 1]),
+                               math.degrees(math.atan2(b, a)), math.hypot(a, b))
+                ref = gray
+                points = cv.goodFeaturesToTrack(ref, 150, .01, 5, mask=mask)
+            else:
+                row = track_anchor(ref, gray, points, center)
         rows.append(row)
     if not rows:
         raise ValueError('Empty video')
+    if lock and lost:
+        return None
     valid = [i for i, row in enumerate(rows) if row is not None]
     # Do not freeze the crop on a missing subject for a long stretch.
     gaps = np.diff([-1, *valid, len(rows)]) - 1
@@ -119,7 +146,13 @@ def plan(frames, size, fps, options, reference=None):
         samples = np.array([rows[i] for i in valid])
         rows = np.column_stack([np.interp(np.arange(len(rows)), valid, col)
                                 for col in samples.T])
-        if mode != 'anchor':
+        if lock:
+            # Per-frame alignment is relative to the reference, whereas the
+            # vertical edge estimate describes the median pose of the shot.
+            rows[:, :2] += np.array(center) - np.median(rows[:, :2], axis=0)
+            rows[:, 3] /= np.median(rows[:, 3])
+            rows[:, 2] -= np.median(rows[:, 2]) + (building_roll(edges) or 0.)
+        elif mode != 'anchor':
             rows = cv.GaussianBlur(rows, (1, 0), sigmaX=max(1., fps*.09))
     target = .5 if mode == 'architecture' else float(cfg.get('target_y', 1/3))
     target_x = .5 if mode == 'architecture' else float(cfg.get('target_x', .5))
