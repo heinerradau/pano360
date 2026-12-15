@@ -1,0 +1,217 @@
+{
+ "title": "Heiner style: hook -> sphere zoom -> tunnel -> glide over drawing -> place + handheld tilt-pan -> reveal",
+ "origin": "Heiner Radau's most successful NYC drawing reels (2025): selfie hook, Brooklyn-Bridge style sphere zoom, CapCut-like tunnel, handheld tilt-pan from building to drawing",
+ "notes": "Per recording only adjust 'targets' (yaw/pitch/fov - check them with 'pano360.py frame') and 'source_start' of the segments without 'continue'. Cut on sentence ends, not on the beat. For drawing timelapses check every 1-2 s with 'frame' when head/hand leave the drawing visible; avoid the end of the recording (camera gets moved when packing up). Sphere zoom: projection 'sg' = stereographic (little planet at pitch -90, fov 265-300).",
+ "base": [
+  0,
+  0,
+  0
+ ],
+ "audio": "none",
+ "targets": {
+  "artist": {
+   "yaw": 0,
+   "pitch": -15,
+   "fov": 90
+  },
+  "place": {
+   "yaw": 0,
+   "pitch": 14,
+   "fov": 100
+  },
+  "drawing": {
+   "yaw": 0,
+   "pitch": -40,
+   "fov": 40
+  }
+ },
+ "segments": [
+  {
+   "name": "1 Hook: artist + drawing, slow push-in",
+   "source_start": 5.0,
+   "duration": 3.0,
+   "shake": 0.3,
+   "keyframes": [
+    {
+     "t": 0,
+     "target": "artist",
+     "fov": 95
+    },
+    {
+     "t": 3.0,
+     "target": "artist",
+     "dpitch": -2,
+     "fov": 82,
+     "ease": "linear"
+    }
+   ]
+  },
+  {
+   "name": "2a Sphere zoom: close -> out",
+   "continue": true,
+   "duration": 1.0,
+   "keyframes": [
+    {
+     "t": 0,
+     "target": "drawing",
+     "fov": 50
+    },
+    {
+     "t": 1.0,
+     "target": "drawing",
+     "dpitch": -20,
+     "fov": 80,
+     "ease": "in"
+    }
+   ]
+  },
+  {
+   "name": "2b Sphere: further out to little planet, spins, rushes back",
+   "continue": true,
+   "projection": "sg",
+   "transition": {
+    "type": "fade",
+    "duration": 0.12
+   },
+   "duration": 2.5,
+   "keyframes": [
+    {
+     "t": 0,
+     "target": "drawing",
+     "dpitch": -20,
+     "fov": 91
+    },
+    {
+     "t": 1.0,
+     "target": "drawing",
+     "dpitch": -55,
+     "fov": 265,
+     "ease": "out"
+    },
+    {
+     "t": 1.7,
+     "target": "drawing",
+     "dpitch": -55,
+     "dyaw": 70,
+     "fov": 265,
+     "ease": "linear"
+    },
+    {
+     "t": 2.5,
+     "target": "drawing",
+     "dpitch": -8,
+     "fov": 120,
+     "ease": "in"
+    }
+   ],
+   "note": "Sphere start/end matched to the flat view: flat 80 = sphere 91, sphere 120 = flat 98 (same magnification in the centre)"
+  },
+  {
+   "name": "2c Snap into the drawing",
+   "continue": true,
+   "transition": {
+    "type": "fade",
+    "duration": 0.1
+   },
+   "duration": 1.2,
+   "keyframes": [
+    {
+     "t": 0,
+     "target": "drawing",
+     "dpitch": -8,
+     "fov": 98
+    },
+    {
+     "t": 0.35,
+     "target": "drawing",
+     "fov": 42,
+     "ease": "out"
+    },
+    {
+     "t": 1.2,
+     "target": "drawing",
+     "fov": 38,
+     "ease": "linear"
+    }
+   ]
+  },
+  {
+   "name": "3 Tunnel -> camera glide over the drawing",
+   "source_start": 16.0,
+   "transition": {
+    "type": "tunnel",
+    "duration": 0.45
+   },
+   "duration": 3.5,
+   "shake": 0.2,
+   "keyframes": [
+    {
+     "t": 0,
+     "target": "drawing",
+     "dpitch": 5,
+     "fov": 42
+    },
+    {
+     "t": 3.5,
+     "target": "drawing",
+     "dyaw": 3,
+     "dpitch": -6,
+     "fov": 32,
+     "ease": "linear"
+    }
+   ]
+  },
+  {
+   "name": "4 Place from below -> handheld tilt-pan (0.9 s) -> scan drawing -> reveal",
+   "source_start": 36.5,
+   "duration": 8.2,
+   "shake": 0.35,
+   "keyframes": [
+    {
+     "t": 0,
+     "target": "place",
+     "fov": 100
+    },
+    {
+     "t": 1.9,
+     "target": "place",
+     "dpitch": -2,
+     "fov": 93,
+     "ease": "linear"
+    },
+    {
+     "t": 2.8,
+     "target": "drawing",
+     "dyaw": 3,
+     "dpitch": 4,
+     "fov": 48,
+     "ease": "swing"
+    },
+    {
+     "t": 6.2,
+     "target": "drawing",
+     "dyaw": -3,
+     "dpitch": -3,
+     "fov": 32,
+     "ease": "linear"
+    },
+    {
+     "t": 7.6,
+     "target": "artist",
+     "dpitch": -15,
+     "dyaw": -8,
+     "fov": 85,
+     "ease": "out"
+    },
+    {
+     "t": 8.2,
+     "target": "artist",
+     "dpitch": -15,
+     "dyaw": -8,
+     "fov": 84,
+     "ease": "linear"
+    }
+   ]
+  }
+ ]
+}

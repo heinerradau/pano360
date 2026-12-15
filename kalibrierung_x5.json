@@ -1,0 +1,12 @@
+{
+ "kamera": "Insta360 X5 (Linsenbild 5632x5632, HEVC)",
+ "quelle": "measured 2026-11-29 on one Insta360 X5 with naht_fit.py; refine per recording with 'pano360.py seam'",
+ "k1_lc": 0.36086,
+ "k2_lc": -0.44115,
+ "ih_fov": 208.385,
+ "yaw1": -179.625,
+ "pitch1": 1.125,
+ "roll1": 0.4375,
+ "naht_grad": 91,
+ "band_grad": 10
+}

@@ -1,0 +1,66 @@
+{
+ "title": "High Line: place -> artist -> drawing (zoom to sharpness limit) -> back",
+ "source_start": 12.0,
+ "duration": 22.0,
+ "base": [
+  0,
+  -3,
+  6
+ ],
+ "audio": "none",
+ "ease": "smooth",
+ "keyframes": [
+  {
+   "t": 0.0,
+   "yaw": 95,
+   "pitch": 6,
+   "fov": 80
+  },
+  {
+   "t": 1.6,
+   "yaw": 97,
+   "pitch": 6,
+   "fov": 80,
+   "ease": "linear"
+  },
+  {
+   "t": 5.5,
+   "yaw": -170,
+   "pitch": -18,
+   "fov": 95
+  },
+  {
+   "t": 7.0,
+   "yaw": -172,
+   "pitch": -20,
+   "fov": 92,
+   "ease": "linear"
+  },
+  {
+   "t": 11.5,
+   "yaw": -182,
+   "pitch": -37,
+   "fov": 38
+  },
+  {
+   "t": 14.5,
+   "yaw": -181,
+   "pitch": -36,
+   "fov": 37,
+   "ease": "linear"
+  },
+  {
+   "t": 18.5,
+   "yaw": -160,
+   "pitch": -12,
+   "fov": 100
+  },
+  {
+   "t": 22.0,
+   "yaw": -145,
+   "pitch": -6,
+   "fov": 100,
+   "ease": "linear"
+  }
+ ]
+}

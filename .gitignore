@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+.venv/
+# footage and per-recording outputs never belong in the repo
+*.insv
+*.lrv
+*.mp4
+*.mov
+*.png
+*.jpg
+*.horizont.json
+*.kalibrierung.json
+*.cmd
+*.cmd1

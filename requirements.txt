@@ -1,0 +1,6 @@
+# pano360.py itself needs only the Python standard library + ffmpeg.
+# These are for horizon / stabilization / tracking (horizont/) and nicer labels:
+numpy
+opencv-contrib-python   # contrib build needed for the CSRT tracker
+telemetry-parser        # reads gyro/accelerometer data from .insv
+pillow                  # optional: text labels on contact sheets
