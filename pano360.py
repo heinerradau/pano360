@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""pano360 - reframe Insta360 X5 360-degree footage (.insv or equirectangular .mp4) into vertical 9:16 videos,
+"""pano360 - reframe Insta360 X5 360-degree footage (.insv or equirectangular .mp4) into flat videos (9:16, 16:9, ...),
 without Insta360 Studio. Needs only the Python standard library + ffmpeg (+ ImageMagick for contact sheets).
 See README.md.
 
@@ -7,7 +7,7 @@ Commands (German original name / English alias):
   info               FILE                        format, camera, motion data, calibration, sharpness limit
   sehen  / view      FILE [--zeiten N] [--t S]   contact sheet (equirect with degree grid) + 12 flat look-around views
   bild   / frame     FILE OUT.png --t S --yaw Y --pitch P [--roll R] [--fov F]   one flat view as a still
-  render             FILE PATH.json OUT.mp4      camera move from keyframes -> 1080x1920 H.264
+  render             FILE PATH.json OUT.mp4      camera move from keyframes -> H.264, 9:16 or --format 16:9 / 1:1 / 4:5
   folge  / sequence  FILE TEMPLATE.json OUT.mp4  several segments (e.g. the "Heiner style" template) with cuts/transitions
   naht   / seam      FILE [--t S]                re-calibrate the stitching seam for this recording
   stitch             FILE.insv OUT.mp4           full equirectangular video (slow, only if needed)
@@ -56,6 +56,27 @@ def fov_params(proj, hfov, w, h):
         v = math.degrees(4 * math.atan(math.tan(math.radians(min(hfov, 359)) / 4) * h / w))
         return {'h_fov': min(hfov, 359.0), 'v_fov': min(v, 359.0)}
     return {'d_fov': dfov_for(hfov, w, h)}
+
+# Ausgabeformate. "fov" in Pfaden gilt immer fuer die KURZE Bildseite: Hochformat = waagerecht, Querformat = senkrecht.
+# So ergibt derselbe Pfad in jedem Format dieselbe Vergroesserung (und dieselbe Schaerfegrenze); Querformat zeigt
+# einfach mehr links/rechts. Output formats; "fov" always refers to the SHORT side of the frame.
+FORMATE = {'9:16': (1080, 1920), '16:9': (1920, 1080), '1:1': (1080, 1080), '4:5': (1080, 1350),
+           '4:3': (1440, 1080), '16:9-4k': (3840, 2160), '9:16-4k': (2160, 3840)}
+
+def format_groesse(fmt):
+    """'16:9' / '9:16' / ... oder 'BREITExHOEHE' -> (w, h)."""
+    if fmt in FORMATE: return FORMATE[fmt]
+    try:
+        w, h = (int(x) for x in str(fmt).lower().split('x')); return w - w % 2, h - h % 2
+    except ValueError:
+        raise SystemExit(f"Unbekanntes Format {fmt!r}. Moeglich / possible: {', '.join(FORMATE)} oder WxH, z. B. 1920x1080")
+
+def breiten_fov(fov, w, h, proj='flat'):
+    """fov der kurzen Seite -> waagerechtes fov (das v360 bzw. fov_params erwartet)."""
+    if w <= h: return fov
+    if proj == 'sg':
+        return min(359.0, math.degrees(4 * math.atan(math.tan(math.radians(min(fov, 359)) / 4) * w / h)))
+    return math.degrees(2 * math.atan(math.tan(math.radians(min(fov, 179)) / 2) * w / h))
 
 def vfov_for(hfov, w, h):
     return math.degrees(2 * math.atan(math.tan(math.radians(hfov) / 2) * h / w))
@@ -226,6 +247,7 @@ def basis_funktion(q, pfad):
 def standbild(q, t, yaw, pitch, roll, hfov, out, w=1080, h=1920, basis=(0, 0, 0), ss=2, interp='linear', proj='flat'):
     if basis == 'imu': basis = basis_funktion(q, {'basis': 'imu'})(t)
     ang = winkel(q, basis, yaw, pitch, roll)
+    hfov = breiten_fov(hfov, w, h, proj)
     vf = dfov_for(hfov, w, h)
     start = (ang[0], ang[1] if len(ang) > 1 else None, None, hfov, vf)
     fc = graph(q, w, h, ss, start, interp, False, proj)
@@ -309,8 +331,9 @@ def zoom_pruefen(pfad, log=print):
         log(f"Hinweis: Sichtfeld {kl} Grad < {ZOOM_GUT} Grad - wird sichtbar weich, nur kurz einsetzen.")
     return kl
 
-def render(q, pfad, out, ss=2, interp=None, crf=17, preset='slow', w=1080, h=1920, log=print):
+def render(q, pfad, out, ss=2, interp=None, crf=17, preset='slow', w=None, h=None, log=print):
     kl = zoom_pruefen(pfad, log)
+    if w is None or h is None: w, h = format_groesse(pfad.get('format', '9:16'))
     # lanczos ist bei starkem Zoom etwas klarer, rechnet aber ~2,5x so lange (95 statt 38 s je Videosekunde)
     interp = interp or pfad.get('interp') or 'linear'
     quelle_t0 = float(pfad.get('quelle_ab', 0)); dauer = float(pfad['dauer'])
@@ -326,7 +349,7 @@ def render(q, pfad, out, ss=2, interp=None, crf=17, preset='slow', w=1080, h=192
         if hand:
             v['yaw'] += hand * zittern(t, 1); v['pitch'] += hand * zittern(t, 2); v['roll'] += 0.5 * hand * zittern(t, 3)
         ang = winkel(q, bfn(quelle_t0 + t), v['yaw'], v['pitch'], v['roll'])
-        hf = v['fov']; vf = None
+        hf = breiten_fov(v['fov'], w, h, proj); vf = None
         if first is None: first = (ang[0], ang[1] if len(ang) > 1 else None, None, hf, vf)
         for li, a in enumerate(ang):
             vals = {'yaw': a[0], 'pitch': a[1], 'roll': a[2], **fov_params(proj, hf, w * ss, h * ss)}
@@ -361,7 +384,7 @@ def vorlage_aufloesen(vorlage, ziele=None):
                 z = ziele[k.pop('ziel')]
                 k['yaw'] = z['yaw'] + k.pop('dyaw', 0); k['pitch'] = z['pitch'] + k.pop('dpitch', 0)
                 k.setdefault('fov', z.get('fov', 80))
-        for n in ('basis', 'basis_extra', 'ton', 'ease', 'interp', 'zoom_erzwingen'):
+        for n in ('basis', 'basis_extra', 'ton', 'ease', 'interp', 'zoom_erzwingen', 'format'):
             if n in vorlage and n not in sg: sg[n] = vorlage[n]
         out.append(sg)
     return out
@@ -417,7 +440,7 @@ def zusammensetzen(teile, uebergaenge, out, crf=17, fps=29.97):
              '-crf', str(crf), '-pix_fmt', 'yuv420p', '-movflags', '+faststart', str(out)]
     subprocess.run(args, check=True)
 
-def folge(q, vorlage, out, ss=2, crf=17, log=print, nur=None):
+def folge(q, vorlage, out, ss=2, crf=17, log=print, nur=None, w=None, h=None):
     """Rendert mehrere Segmente (je eigene Quellzeit + Kamerafahrt) und setzt sie zusammen.
     Segment-Felder: "projektion": "flat"|"sg" (Kugel), "hand": Grad Unruhe, "uebergang": {"art": "blende"|"tunnel",
     "dauer": s} (in dieses Segment hinein), "anschluss": true (Quellzeit laeuft nahtlos weiter, inkl. Ueberlappung)."""
@@ -443,7 +466,7 @@ def folge(q, vorlage, out, ss=2, crf=17, log=print, nur=None):
         t = Path(out).with_name(Path(out).stem + f'_teil{i}.mp4')
         if nur is None or i in nur:
             log(f"Segment {i + 1}/{len(segs)}: {sg.get('name', '')} {sg['dauer']} s ab Quelle {float(sg['quelle_ab']):.2f} s")
-            render(q, sg, t, ss=ss, crf=max(crf - 3, 10), log=log)
+            render(q, sg, t, ss=ss, crf=max(crf - 3, 10), w=w, h=h, log=log)
         teile.append(t); ueb.append(u if i else None); prev = sg
     zusammensetzen(teile, ueb, out, crf=crf, fps=q.fps)
     for t in teile: t.unlink()
@@ -585,9 +608,12 @@ def main():
     for n in ('yaw', 'pitch', 'roll'): a.add_argument('--' + n, type=float, default=0)
     a.add_argument('--fov', type=float, default=90); a.add_argument('--basis', '--base', default='0,0,0', help="yaw,pitch,roll or imu (horizon correction)")
     a.add_argument('--interp', default='lanczos', help='linear | lanczos | cubic (Standbild: lanczos)')
-    a = sp.add_parser('render', help='camera move from a keyframe path -> 1080x1920 MP4'); a.add_argument('datei'); a.add_argument('pfad'); a.add_argument('aus'); a.add_argument('--ss', type=int, default=2)
+    a.add_argument('--format', help='9:16 (default), 16:9, 1:1, 4:5, 4:3, 16:9-4k, 9:16-4k or WxH, e.g. 1920x1080')
+    a = sp.add_parser('render', help='camera move from a keyframe path -> MP4 (9:16, 16:9, ...)'); a.add_argument('datei'); a.add_argument('pfad'); a.add_argument('aus'); a.add_argument('--ss', type=int, default=2)
+    a.add_argument('--format', help='9:16 (default), 16:9, 1:1, 4:5, 4:3, 16:9-4k, 9:16-4k or WxH, e.g. 1920x1080')
     a.add_argument('--crf', type=int, default=17)
     a = sp.add_parser('folge', aliases=['sequence'], help='several segments from a template'); a.add_argument('datei'); a.add_argument('vorlage'); a.add_argument('aus'); a.add_argument('--ss', type=int, default=2)
+    a.add_argument('--format', help='9:16 (default), 16:9, 1:1, 4:5, 4:3, 16:9-4k, 9:16-4k or WxH, e.g. 1920x1080')
     a.add_argument('--crf', type=int, default=17)
     a = sp.add_parser('stitch', help='full equirectangular video (slow)'); a.add_argument('datei'); a.add_argument('aus')
     a.add_argument('--breite', '--width', type=int, default=7680)
@@ -609,11 +635,14 @@ def main():
         print(*sehen(q, args.aus, args.zeiten, args.t), sep='\n')
     elif args.cmd == 'bild':
         if args.fov < ZOOM_MIN: print(f'Hinweis: {args.fov} Grad liegt unter der Zoomgrenze {ZOOM_MIN} Grad (weich).')
-        standbild(q, args.t, args.yaw, args.pitch, args.roll, args.fov, args.aus, basis='imu' if args.basis == 'imu' else tuple(map(float, args.basis.split(','))), interp=args.interp)
+        w, h = format_groesse(args.format or '9:16')
+        standbild(q, args.t, args.yaw, args.pitch, args.roll, args.fov, args.aus, w=w, h=h, basis='imu' if args.basis == 'imu' else tuple(map(float, args.basis.split(','))), interp=args.interp)
     elif args.cmd == 'render':
-        render(q, json_laden(args.pfad), args.aus, ss=args.ss, crf=args.crf)
+        wh = format_groesse(args.format) if args.format else (None, None)
+        render(q, json_laden(args.pfad), args.aus, ss=args.ss, crf=args.crf, w=wh[0], h=wh[1])
     elif args.cmd == 'folge':
-        folge(q, json_laden(args.vorlage), args.aus, ss=args.ss, crf=args.crf)
+        wh = format_groesse(args.format) if args.format else (None, None)
+        folge(q, json_laden(args.vorlage), args.aus, ss=args.ss, crf=args.crf, w=wh[0], h=wh[1])
     elif args.cmd == 'naht':
         print(json.dumps(naht(q, args.t), indent=1))
     elif args.cmd == 'stitch':

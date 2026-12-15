@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Questions & show your videos
+    url: https://github.com/heinerradau/pano360/discussions
+    about: Ask how to do something, or share what you made with pano360.

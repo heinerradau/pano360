@@ -12,3 +12,8 @@ __pycache__/
 *.kalibrierung.json
 *.cmd
 *.cmd1
+
+# images for the README are allowed
+!docs/*.jpg
+!docs/*.png
+!docs/*.gif
