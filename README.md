@@ -183,6 +183,12 @@ python3 horizont/horizont.py data FILE.insv
 python3 horizont/horizont.py check FILE.insv path.json check/
 ```
 
+The horizon-only filter uses the IMU timestamps to apply a two-second gravity
+correction time constant. It follows turns with the gyro and reduces the effect
+of brief accelerations while walking. Sustained acceleration and sensor bias can
+still cause tilt. Re-run the data command to update existing sidecars, saving
+any manual corrections first. The separate full stabilization filter is unchanged.
+
 Full stabilization and subject tracking:
 
 ```bash
