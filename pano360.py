@@ -332,6 +332,17 @@ def zoom_pruefen(pfad, log=print):
     return kl
 
 def render(q, pfad, out, ss=2, interp=None, crf=17, preset='slow', w=None, h=None, log=print):
+    if pfad.get('framing'):
+        import tempfile
+        import framing
+        settings = dict(pfad)
+        options = settings.pop('framing')
+        with tempfile.TemporaryDirectory(prefix='pano360-') as folder:
+            video = Path(folder) / 'shot.mp4'
+            start = time.time()
+            render(q, settings, video, ss, interp, min(crf, 13), preset, w, h, log)
+            framing.apply(video, out, q.fps, options, crf, preset, log)
+            return time.time() - start
     kl = zoom_pruefen(pfad, log)
     if w is None or h is None: w, h = format_groesse(pfad.get('format', '9:16'))
     # lanczos ist bei starkem Zoom etwas klarer, rechnet aber ~2,5x so lange (95 statt 38 s je Videosekunde)

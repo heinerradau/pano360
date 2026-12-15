@@ -170,6 +170,31 @@ selfie hook → sphere zoom out to a little planet and back into the drawing →
 the place from below → fast handheld tilt-pan from the building to the drawing → reveal.
 `examples/heiner_style_highline.json` is the same template filled in for one recording.
 
+## Automatic framing for one shot
+
+Set `"framing": "auto"` in a camera path to keep a prominent face centered
+with the eyes near the upper third, or level consistent building edges if
+there is no reliable face. The camera path selects the initial view. Leave
+some space around the subject. Omit framing for intentional pans, planet
+effects and other designed moves. Process one uncut shot at a time.
+
+- `"face"` only follows a face. It uses size and proximity, not identity.
+- `"architecture"` estimates one residual roll for a near-level street view
+  from multiple frames. It does not detect a sea horizon or correct perspective.
+- `"framing": {"mode":"anchor","rect":[0.28,0.27,0.47,0.10],"reference_s":0.8,"target_y":0.30}`
+  locks a textured region such as a sign. Select its left, top, width and height
+  as fractions of the reference frame (default first frame). There is no OCR.
+  The example places the center of the region 30% down from the top.
+
+For auto and face, download [OpenCV YuNet](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet)
+once. Point `PANO360_YUNET` at the local `face_detection_yunet_2023mar.onnx`
+or place it in the pano360 cache. The renderer makes no network requests.
+All modes require OpenCV and NumPy. They analyze a scaled copy of the flat
+render, then resample the full frames with audio copied. This costs a second
+encode and crops the image. Unreliable measurements or a required framing
+zoom above `max_zoom` (default 1.65) leave the shot alone. Check the result
+before publishing, especially for crowds, obstructions and fast motion.
+
 ## Horizon, stabilization, tracking (`horizont/`)
 
 Needs the Python packages from `requirements.txt`. X5 **timelapses contain no motion data**; use `base` there.
