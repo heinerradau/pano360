@@ -43,6 +43,22 @@ class Ticker:
         self.start = data.get("cover_end")
         self.outro = data.get("outro_start")
         self.end = data.get("clip_end")
+        self.header_y = int(data.get("header_y", 213))
+        self.caption_y = int(data.get("caption_y", 1428))
+        self.backing = (0, 0, 0, 178)
+        self.cover = None
+        if data.get("cover_bridge"):
+            if not self.start or self.start < 1:
+                raise ValueError("Cover transition requires at least one second")
+            self.cover = Image.new("RGBA", (1080, 520))
+            title = ImageDraw.Draw(self.cover)
+            title.text((129, 95), data["title"], font=face("display", 144),
+                       anchor="lm", fill=PAPER)
+            for i, line in enumerate(data["hook"]):
+                title.text((130, 224+100*i), line, font=face("story", 91), anchor="lm", fill=PAPER)
+            self.badge = Image.new("RGBA", (483, 100))
+            ImageDraw.Draw(self.badge).text((241, 48), data["badge"],
+                font=face("label", 62), fill=PAPER, anchor="mm")
         self.result = None
         if data.get("show_result"):
             if not (0 <= self.start < self.outro - 4 < self.end - 6):
@@ -71,7 +87,7 @@ class Ticker:
             card.text((420, 456), "FOLLOW TO FIND OUT", font=face("label", 46), anchor="mm", fill=PAPER)
         self.header = Image.new("RGBA", (1080, 130))
         d = ImageDraw.Draw(self.header)
-        d.rectangle((0, 50, 1079, 129), fill="black")
+
 
         def fit(x, y, width, text, key, size, fill):
             font = face(key, size)
@@ -193,8 +209,7 @@ class Ticker:
         else:
             top = Image.new("RGBA", self.header.size)
             draw = ImageDraw.Draw(top)
-            if t > 0:
-                draw.rectangle((0, 130-round(80*ease(t/.26)), 1079, 129), fill="black")
+
             for part, x, y, delay, zoom in zip(self.parts, (70, 214, 469), (0, 50, 50),
                                               (.18, .38, .60), (.54, .08, .36)):
                 u = ease((t-delay)/.39)
@@ -213,8 +228,26 @@ class Ticker:
                     length = round(self.fill_widths[i]*u)
                     if length:
                         draw.rounded_rectangle((743, y, 743+length, y+14), 7, col)
+        if self.cover and t < 0:
+            arrival = ease(seconds/.22)
+            morph = ease(1 + t/.56)
+            visibility = arrival * (1-ease(1+(t+.33)/.29))
+            paste(faded(self.cover, visibility), 0, 574)
+            badge = Image.new("RGBA", (1080, 1920))
+            left = round(132*(1-morph))
+            y = round(427*(1-morph) + self.header_y*morph)
+            fill = tuple(round(a+(b-a)*morph) for a,b in zip((200,16,46,255), self.backing))
+            ImageDraw.Draw(badge).rounded_rectangle(
+                (left, y, round(614+465*morph), y+99-round(20*morph)),
+                round(7*(1-morph)), fill)
+            paste(faded(badge, arrival), 0, 0)
+            paste(faded(self.badge, visibility), 132, 427)
         if t >= 0:
-            paste(faded(top, fade), 0, 263)
+            base = Image.new("RGBA", top.size)
+            height = 80 if self.cover or self.start is None else round(80*ease(t/.26))
+            if height:
+                ImageDraw.Draw(base).rectangle((0, 130-height, 1079, 129), fill=self.backing)
+            paste(faded(Image.alpha_composite(base, top), fade), 0, self.header_y-50)
         run = t-1.65 if self.start is not None else t
         reveal = ease(run/.42) if self.start is not None else 1
         if self.outro:
@@ -228,14 +261,14 @@ class Ticker:
                 opening = Image.new("RGBA", strip.size, (0, 0, 0, 178))
                 opening.paste(strip, (-offset, 0))
                 strip = opening
-            paste(strip, 0, 393)
+            paste(strip, 0, self.header_y+80)
         if self.result and seconds >= self.outro:
             dt = seconds-self.outro
             paste(faded(self.result, ease(dt/.3)*fade), 0, 470)
             paste(faded(self.button, ease((dt-.72)/.34)*fade), 0, 470)
         for begin, end, art in self.captions:
             if begin <= seconds < end:
-                paste(art, 130, 1050)
+                paste(art, 220, self.caption_y-151)
         return frame
 
 

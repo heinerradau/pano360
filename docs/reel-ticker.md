@@ -51,3 +51,15 @@ breakdown as a list of [label, amount] pairs. Choose a short contiguous
 list of city comparisons after the financial figures. Check all amounts
 against the approved snapshot. Avoid treating a partial sales channel as
 total income. Preview the transition at the intended output resolution.
+
+## Cover bridge and organic placement
+
+Set cover_bridge to true, provide badge and title strings, a two-line hook
+array and the label and story fonts. Use footage without a burned-in cover.
+The badge expands into the translucent band before cover_end. Header and
+tape have identical 178/255 black backing. header_y is the top edge of the
+band, excluding the raised day numeral. caption_y is the last baseline.
+The defaults are 213 and 1428 in 1080x1920 layout coordinates. The caption
+axis is always the screen center. Preview with each platform's own controls.
+For looping edits use continuous source footage across the seam and bridge
+the audio ambience. Never append a duplicate of the first frame.
