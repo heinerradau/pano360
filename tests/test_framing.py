@@ -46,3 +46,26 @@ class FramingTests(unittest.TestCase):
     def test_no_detail_no_correction(self):
         im = np.zeros((480, 270, 3), np.uint8)
         self.assertIsNone(framing.plan([im]*15, (270, 480), 24, 'architecture'))
+
+    def test_timeline(self):
+        opts = dict(anchors={'A': dict(mode='anchor'), 'B': dict(mode='face')},
+                    timeline=[dict(start=1, end=2, anchor='A', reference_s=.3),
+                              dict(start=2, end=3, anchor='B', zoom_to=1.4,
+                                   target_x=.4, transition_s=.3)])
+        with patch.object(framing, 'plan', side_effect=lambda frames, *args:
+                          [np.eye(2, 3) for _ in frames]):
+            with patch('builtins.print') as ref:
+                result = framing.timeline(range(40), (300, 600), 10, opts, 40, ref)
+                ref.assert_called_once_with(13)
+        self.assertEqual(len(result), 40)
+        self.assertAlmostEqual(result[29][0, 0], 1.4)
+        np.testing.assert_allclose(result[29] @ [120, 200, 1], [120, 200])
+        np.testing.assert_equal(result[30], np.eye(2, 3))
+
+    def test_reject_overlapping_intervals(self):
+        opts = dict(anchors={'A': dict(mode='face')},
+                    timeline=[dict(start=0, end=2, anchor='A'),
+                              dict(start=1, end=3, anchor='A')])
+        with patch.object(framing, 'plan', return_value=None):
+            with self.assertRaises(ValueError):
+                framing.timeline(range(30), (300, 600), 10, opts, 30, None, lambda _: None)

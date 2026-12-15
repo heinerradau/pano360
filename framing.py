@@ -122,10 +122,11 @@ def plan(frames, size, fps, options, reference=None):
         if mode != 'anchor':
             rows = cv.GaussianBlur(rows, (1, 0), sigmaX=max(1., fps*.09))
     target = .5 if mode == 'architecture' else float(cfg.get('target_y', 1/3))
-    if not 0 < target < 1:
-        raise ValueError('target_y must be between zero and one')
+    target_x = .5 if mode == 'architecture' else float(cfg.get('target_x', .5))
+    if not (0 < target < 1 and 0 < target_x < 1):
+        raise ValueError('target_x and target_y must be between zero and one')
     # One zoom for the entire shot avoids crop pumping and black corners.
-    dst = np.array([width/2, height*target])
+    dst = np.array([width*target_x, height*target])
     corners = np.array([[0, 0], [width, 0], [0, height], [width, height]])
     zoom = 1.
     transforms = []
@@ -143,6 +144,62 @@ def plan(frames, size, fps, options, reference=None):
     return [np.column_stack((zoom*r, dst - zoom*r@src)) for r, src in transforms]
 
 
+def timeline(frames, size, fps, options, count, reference_at, log=print):
+    """Use shot-local seconds. Unscheduled intervals retain the original view."""
+    from itertools import islice
+    frames = iter(frames)
+    identity = np.eye(2, 3)
+    result = [identity] * count
+    cursor = 0
+    for cue in options['timeline']:
+        start, end = (round(float(cue[key]) * fps) for key in ('start', 'end'))
+        if not cursor <= start < end <= count:
+            raise ValueError('Framing intervals must be ordered, disjoint and inside the shot')
+        cfg = dict(options['anchors'][cue['anchor']])
+        for key in ('target_x', 'target_y', 'reference_s', 'max_zoom'):
+            if key in cue:
+                cfg[key] = cue[key]
+        reference = None
+        if 'reference_s' in cfg:
+            ref = start + round(float(cfg['reference_s']) * fps)
+            if not start <= ref < end:
+                raise ValueError('reference_s is relative to the tracking interval')
+            reference = reference_at(ref)
+        for _ in islice(frames, start - cursor):
+            pass
+        moves = plan(islice(frames, end - start), size, fps, cfg, reference)
+        cursor = end
+        if moves is None:
+            log(f"Insufficient evidence for {cue['anchor']} at frame {start}")
+            continue
+        if len(moves) != end - start:
+            raise ValueError('Truncated shot')
+        # Zoom around the intended destination. Enlarging keeps corners in bounds.
+        zoom = float(cue.get('zoom_to', 1))
+        if not math.isfinite(zoom) or zoom < 1:
+            raise ValueError('zoom_to must be a finite magnification of at least one')
+        center = np.array(size) * [cfg.get('target_x', .5), cfg.get('target_y', 1/3)]
+        if cfg['mode'] == 'architecture':
+            center = np.array(size) / 2
+        fade = min(len(moves), round(float(cue.get('transition_s', 0)) * fps))
+        if fade < 0:
+            raise ValueError('Negative transition')
+        previous = result[start - 1] if start else identity
+        for i, move in enumerate(moves):
+            u = i / max(1, len(moves) - 1)
+            factor = 1 + (zoom - 1) * u*u*(3 - 2*u)
+            matrix = move * factor
+            matrix[:, 2] += (1 - factor) * center
+            if i < fade:
+                # Blend source coordinates so every sampled corner stays inside.
+                x = (i + 1) / fade
+                a = x*x*(3 - 2*x)
+                matrix = cv.invertAffineTransform(
+                    (1-a)*cv.invertAffineTransform(previous) + a*cv.invertAffineTransform(matrix))
+            result[start + i] = matrix
+    return result
+
+
 def apply(video, output, fps, options, crf, preset, log=print):
     """Read the rendered video twice, preserving its audio and frame count."""
     import shutil
@@ -157,15 +214,25 @@ def apply(video, output, fps, options, crf, preset, log=print):
                 if not ok:
                     return
                 yield frame
-        reference = None
-        if isinstance(options, dict) and 'reference_s' in options:
-            cap.set(cv.CAP_PROP_POS_FRAMES, round(fps * options['reference_s']))
-            ok, reference = cap.read()
-            if not ok:
-                raise ValueError('Anchor reference outside video')
-            cap.release()
-            cap = cv.VideoCapture(str(video))
-        moves = plan(images(), size, fps, options, reference)
+        def reference_at(index):
+            reader = cv.VideoCapture(str(video))
+            try:
+                reader.set(cv.CAP_PROP_POS_FRAMES, index)
+                ok, image = reader.read()
+                if not ok:
+                    raise ValueError('Anchor reference outside video')
+                return image
+            finally:
+                reader.release()
+
+        if isinstance(options, dict) and 'timeline' in options:
+            count = int(cap.get(cv.CAP_PROP_FRAME_COUNT))
+            moves = timeline(images(), size, fps, options, count, reference_at, log)
+        else:
+            reference = None
+            if isinstance(options, dict) and 'reference_s' in options:
+                reference = reference_at(round(fps * options['reference_s']))
+            moves = plan(images(), size, fps, options, reference)
     finally:
         cap.release()
     if moves is None:

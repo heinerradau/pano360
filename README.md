@@ -195,6 +195,33 @@ encode and crops the image. Unreliable measurements or a required framing
 zoom above `max_zoom` (default 1.65) leave the shot alone. Check the result
 before publishing, especially for crowds, obstructions and fast motion.
 
+### Change subjects during a shot
+
+Example value of the `framing` field in a 16-second flat shot:
+
+```json
+{
+  "anchors": {
+    "speaker": {"mode": "face"},
+    "sign": {"mode": "anchor", "rect": [0.27, 0.26, 0.46, 0.12]}
+  },
+  "timeline": [
+    {"start": 8, "end": 12, "anchor": "speaker", "target_x": 0.5, "target_y": 0.33},
+    {"start": 12, "end": 16, "anchor": "sign", "reference_s": 0.5,
+     "target_x": 0.5, "target_y": 0.3, "transition_s": 0.45, "zoom_to": 1.15}
+  ]
+}
+```
+
+Times are seconds from the beginning of the rendered shot. Use ordered,
+non-overlapping intervals. The reference is relative to the interval start
+(12.5 seconds here). Gaps and rejected intervals keep the original view.
+Positions are fractions from the left and top. Transition blends from the
+previous crop. The zoom is an additional multiplier applied after fitting
+the crop, so it may exceed the automatic zoom cap. Keep both subjects within
+the initial view, or use spherical keyframes first. Re-select a moving subject
+after occlusion. Tracking uses visual features, not semantic object recognition.
+
 ## Horizon, stabilization, tracking (`horizont/`)
 
 Needs the Python packages from `requirements.txt`. X5 **timelapses contain no motion data**; use `base` there.
