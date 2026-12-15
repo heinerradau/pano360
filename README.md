@@ -1,11 +1,14 @@
 # pano360
 
-**Turn Insta360 X5 360° footage into vertical 9:16 videos from the command line, without Insta360 Studio.**
+**Turn Insta360 X5 360° footage into vertical 9:16 *and* landscape 16:9 videos from the command line, without Insta360 Studio.**
 
 pano360 reads the raw `.insv` files straight from the camera (or any equirectangular `.mp4`) and renders
-1080×1920 H.264 clips with a virtual camera move: pan, tilt, roll, zoom, little planet, tunnel transitions.
+1080×1920 (or 1920×1080, 1080×1080, 4K …) H.264 clips with a virtual camera move: pan, tilt, roll, zoom, little planet, tunnel transitions.
 It stitches the two lenses itself, can level the horizon from the X5's gyro data, stabilize the whole sphere
 (FlowState-like) and follow a subject (Deep-Track-like).
+
+Vertical for Reels / TikTok / Shorts, landscape for YouTube, square or 4:5 for the feed: the same camera path
+renders every format.
 
 It was built for the Instagram / TikTok / YouTube Shorts videos of travel artist
 [Heiner Radau](https://www.heinerradau.de), who draws cities on location and films himself with an X5.
@@ -18,6 +21,9 @@ It works for anyone with an X5, and the core needs nothing but Python and ffmpeg
 - **Direct `.insv` rendering**: no 8K intermediate export. Each frame is computed straight from the two fisheye
   streams, so zooms use the full sensor resolution (about 27 px per degree on the X5).
 - **Own stitching** with the lens calibration stored in the file, plus a per-recording seam calibration (`seam`).
+- **Any format from the same path**: `--format 9:16` (default), `16:9`, `1:1`, `4:5`, `4:3`, `16:9-4k`, `9:16-4k`
+  or any `WxH`. `fov` always means the short side of the frame, so a path keeps its framing and sharpness in every
+  format; landscape simply shows more to the left and right.
 - **Keyframed camera paths** in a small JSON file: yaw / pitch / roll / field of view, with easing per keyframe.
 - **Zoom safety**: warns below 24° horizontal FOV and stops below 18° (where the X5 gets visibly soft).
 - **Little planet / sphere zoom** (stereographic projection), seamless switching between flat and sphere.
@@ -71,6 +77,9 @@ python3 pano360.py frame VID_..._018.insv drawing.png --t 21 --yaw -175 --pitch 
 # 4. Render a camera move
 python3 pano360.py render VID_..._018.insv examples/highline_path.json out.mp4
 
+# 4b. The same move as a landscape video for YouTube
+python3 pano360.py render VID_..._018.insv examples/highline_path.json out_16x9.mp4 --format 16:9
+
 # 5. Or a whole edit from a template
 python3 pano360.py sequence VID_..._018.insv examples/heiner_style_highline.json reel.mp4
 ```
@@ -81,9 +90,9 @@ Each command has a German name too (`sehen`, `bild`, `folge`, `naht`); both work
 |---|---|
 | `info FILE` | format, camera, firmware, motion data blocks, calibration, sharpness limits |
 | `view FILE [--out DIR] [--times N] [--t S]` | contact sheet (equirect + grid at N moments) and 12 flat views at time S |
-| `frame FILE OUT.png --t S --yaw Y --pitch P [--roll R] [--fov F] [--base y,p,r\|imu]` | one flat view as a still |
-| `render FILE PATH.json OUT.mp4 [--crf 17]` | camera move from keyframes, 1080×1920 |
-| `sequence FILE TEMPLATE.json OUT.mp4` | several segments with cuts / fades / tunnels |
+| `frame FILE OUT.png --t S --yaw Y --pitch P [--roll R] [--fov F] [--base y,p,r\|imu] [--format 16:9]` | one flat view as a still |
+| `render FILE PATH.json OUT.mp4 [--format 16:9] [--crf 17]` | camera move from keyframes (default 9:16, 1080×1920) |
+| `sequence FILE TEMPLATE.json OUT.mp4 [--format 16:9]` | several segments with cuts / fades / tunnels |
 | `seam FILE.insv [--t S]` | calibrate the stitching seam for this recording, saved as `FILE.kalibrierung.json` |
 | `stitch FILE.insv OUT.mp4 [--start S] [--duration D]` | full 7680×3840 equirectangular video (slow) |
 
@@ -110,7 +119,8 @@ Each command has a German name too (`sehen`, `bild`, `folge`, `naht`); both work
 | `duration` | clip length (seconds) |
 | `keyframes[].t` | time in the output clip |
 | `yaw` / `pitch` / `roll` | look left-right / up(+) down(−) / tilt, in degrees |
-| `fov` | horizontal field of view of the 9:16 frame (zoom is blended logarithmically) |
+| `fov` | field of view across the **short side** of the frame (width in 9:16, height in 16:9); zoom is blended logarithmically |
+| `format` | `9:16` (default), `16:9`, `1:1`, `4:5`, `4:3`, `16:9-4k`, `9:16-4k` or `WxH`; `--format` on the command line wins |
 | `ease` | per keyframe, for the stretch before it: `smooth` (default), `linear`, `in`, `out`, `swing` |
 | `base` | `[yaw, pitch, roll]` rotating the whole sphere (horizon), or `"imu"` to use `FILE.horizont.json` |
 | `audio` | `original` or `none` |
@@ -215,7 +225,7 @@ the rear lens position varies by about 1–1.5° depending on the scene (paralla
 
 ### Sharpness and zoom
 
-About 27 source pixels per degree after undistortion. Source pixels across the 1080 px output width = fov × 27:
+About 27 source pixels per degree after undistortion. Source pixels across the 1080 px short side of the output = fov × 27:
 **40° → 1080 (1:1)**, 30° → 810, 24° → 650 (recommended limit), 18° → 490 (visibly soft).
 An 8K Studio export has only ~21 px/°, so zoom from the `.insv`, not from an export.
 
@@ -233,7 +243,8 @@ An 8K Studio export has only ~21 px/°, so zoom from the `.insv`, not from an ex
 ## Contributing
 
 Issues and pull requests are welcome: other cameras (X3, X4, ONE RS), optical-flow seam blending, GPU remapping,
-a preview UI, translations.
+a preview UI, translations. See [CONTRIBUTING.md](CONTRIBUTING.md); questions and your own videos go to
+[Discussions](https://github.com/heinerradau/pano360/discussions).
 
 ## License
 
