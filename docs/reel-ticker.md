@@ -32,3 +32,22 @@ Runway floors the pot divided by daily gross spend without income. Zero burn
 omits the forecast. Speed is in 1080-wide pixels per second. Inspect
 Ticker.width / speed for the loop duration. Captions use absolute seconds,
 one or two lines, and the same bottom baseline throughout.
+
+## Staged entrance and result card
+
+To leave the cover clean, set cover_end, outro_start and clip_end in seconds
+on the final timeline. The header opens after the cover. Day, location,
+balance, index, then the two bars appear in sequence. The tape drops from
+under the completed header after 1.65 s. It retracts over 1.6 s before the
+outro. The header fades in the last 1.15 s. Use a clean, darkened closing
+shot with show_result=true, next_city as an integer, and two additional
+font paths (story and label). The result text and CTA follow earned minus
+spent. The header follows the overall pot relative to base. For a simulated
+single-city scenario set single_city_demo=true and baseline=false with
+pot = base + earned - spent. Never subtract city costs again from live data.
+
+With detail=true set progress (for example "1/100") and optionally add
+breakdown as a list of [label, amount] pairs. Choose a short contiguous
+list of city comparisons after the financial figures. Check all amounts
+against the approved snapshot. Avoid treating a partial sales channel as
+total income. Preview the transition at the intended output resolution.
