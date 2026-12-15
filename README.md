@@ -170,6 +170,58 @@ selfie hook → sphere zoom out to a little planet and back into the drawing →
 the place from below → fast handheld tilt-pan from the building to the drawing → reveal.
 `examples/heiner_style_highline.json` is the same template filled in for one recording.
 
+## Automatic framing for one shot
+
+Set `"framing": "auto"` in a camera path to keep a prominent face centered
+with the eyes near the upper third, or level consistent building edges if
+there is no reliable face. The camera path selects the initial view. Leave
+some space around the subject. Omit framing for intentional pans, planet
+effects and other designed moves. Process one uncut shot at a time.
+
+- `"face"` only follows a face. It uses size and proximity, not identity.
+- `"architecture"` estimates one residual roll for a near-level street view
+  from multiple frames. It does not detect a sea horizon or correct perspective.
+- `"framing": {"mode":"anchor","rect":[0.28,0.27,0.47,0.10],"reference_s":0.8,"target_y":0.30}`
+  locks a textured region such as a sign. Select its left, top, width and height
+  as fractions of the reference frame (default first frame). There is no OCR.
+  The example places the center of the region 30% down from the top.
+
+For auto and face, download [OpenCV YuNet](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet)
+once. Point `PANO360_YUNET` at the local `face_detection_yunet_2023mar.onnx`
+or place it in the pano360 cache. The renderer makes no network requests.
+All modes require OpenCV and NumPy. They analyze a scaled copy of the flat
+render, then resample the full frames with audio copied. This costs a second
+encode and crops the image. Unreliable measurements or a required framing
+zoom above `max_zoom` (default 1.65) leave the shot alone. Check the result
+before publishing, especially for crowds, obstructions and fast motion.
+
+### Change subjects during a shot
+
+Example value of the `framing` field in a 16-second flat shot:
+
+```json
+{
+  "anchors": {
+    "speaker": {"mode": "face"},
+    "sign": {"mode": "anchor", "rect": [0.27, 0.26, 0.46, 0.12]}
+  },
+  "timeline": [
+    {"start": 8, "end": 12, "anchor": "speaker", "target_x": 0.5, "target_y": 0.33},
+    {"start": 12, "end": 16, "anchor": "sign", "reference_s": 0.5,
+     "target_x": 0.5, "target_y": 0.3, "transition_s": 0.45, "zoom_to": 1.15}
+  ]
+}
+```
+
+Times are seconds from the beginning of the rendered shot. Use ordered,
+non-overlapping intervals. The reference is relative to the interval start
+(12.5 seconds here). Gaps and rejected intervals keep the original view.
+Positions are fractions from the left and top. Transition blends from the
+previous crop. The zoom is an additional multiplier applied after fitting
+the crop, so it may exceed the automatic zoom cap. Keep both subjects within
+the initial view, or use spherical keyframes first. Re-select a moving subject
+after occlusion. Tracking uses visual features, not semantic object recognition.
+
 ## Horizon, stabilization, tracking (`horizont/`)
 
 Needs the Python packages from `requirements.txt`. X5 **timelapses contain no motion data**; use `base` there.
@@ -259,3 +311,10 @@ a preview UI, translations. See [CONTRIBUTING.md](CONTRIBUTING.md); questions an
 ## License
 
 [MIT](LICENSE) © 2026 Heiner Radau
+
+For a short architectural shot that should stay still, use
+`{"mode":"architecture","lock_background":true,"rect":[0.1,0.12,0.8,0.33]}`.
+Choose a normalized rectangle on a fixed facade above traffic. Adjacent-frame
+feature tracking corrects translation, rotation and scale together with the
+vertical estimate. A failed track or excessive crop returns no plan. Review the
+shot and choose another region or cut. Leave locking off for intentional pans.
