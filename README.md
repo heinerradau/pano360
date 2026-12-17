@@ -20,6 +20,19 @@ It works for anyone with an X5, and the core needs nothing but Python and ffmpeg
 
 > Not affiliated with or endorsed by Insta360. "Insta360" and "FlowState" are trademarks of Arashi Vision Inc.
 
+## In the studio: Teterow screen printing
+
+Two finished edits from Heiner Radau’s screen-print studio, shot on an Insta360 X5. The wide frame shows both the artist and the press; the vertical frame brings the moment the screen lifts closer.
+
+| Workshop film · 16:9 | Short · 9:16 |
+| --- | --- |
+| <a href="https://youtu.be/TtRMLlLTzz8"><img src="docs/examples/teterow/teterow-landscape.jpg" height="240" alt="Landscape frame: Heiner lifts the screen to reveal a Teterow print."></a> | <a href="https://www.youtube.com/shorts/s9ihTUpzhbk"><img src="docs/examples/teterow/teterow-vertical.jpg" height="240" alt="Vertical frame: Heiner raises the screen over the finished print."></a> |
+| [Watch *Teterow in Print* (10:31)](https://youtu.be/TtRMLlLTzz8) | [Watch *Deadline Tomorrow. Paper Stuck.* (0:33)](https://www.youtube.com/shorts/s9ihTUpzhbk) |
+
+*The Short link works once YouTube makes the video public.*
+
+pano360 was used to reframe the camera footage without Insta360 Studio; Astra 6.3 edited the videos. The finished examples also use a project-specific workflow for audio and titles. To try the reframing on your own footage, start with the [quick start](#quick-start). [Ideas, bug reports and pull requests are welcome](CONTRIBUTING.md).
+
 ## Features
 
 - **Direct `.insv` rendering**: no 8K intermediate export. Each frame is computed straight from the two fisheye
