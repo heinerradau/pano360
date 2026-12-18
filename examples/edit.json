@@ -1,0 +1,20 @@
+{
+  "fps": 24,
+  "format": "16:9",
+  "sources": {
+    "bench": {"proxy": "bench.lrv", "original": "bench.insv"}
+  },
+  "shots": [
+    {
+      "source": "bench", "in_frame": 0, "frames": 48,
+      "camera": {"keyframes": [
+        {"t": 0, "yaw": 15, "pitch": -10, "fov": 76},
+        {"t": 2, "yaw": 28, "pitch": -18, "fov": 65}
+      ]}
+    },
+    {
+      "source": "bench", "in_frame": 72, "frames": 48,
+      "camera": {"keyframes": [{"t": 0, "yaw": 90, "pitch": -15, "fov": 72}]}
+    }
+  ]
+}

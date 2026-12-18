@@ -33,6 +33,57 @@ Two finished edits from Heiner Radau’s screen-print studio, shot on an Insta36
 
 pano360 was used to reframe the camera footage without Insta360 Studio; Astra 6.3 edited the videos. The finished examples also use a project-specific workflow for audio and titles. To try the reframing on your own footage, start with the [quick start](#quick-start). [Ideas, bug reports and pull requests are welcome](CONTRIBUTING.md).
 
+## From recording to final cut
+
+| I want to… | Start here |
+| --- | --- |
+| Inspect a recording and aim the virtual camera | [Quick start](#quick-start) |
+| Track a face, lock a sign or switch subjects | [Automatic framing](#automatic-framing-for-one-shot) and [timed targets](#change-subjects-during-a-shot) |
+| Level a walking shot or hold a building still | [Camera direction](docs/camera-direction.md) |
+| Make a small review copy, then render from the originals | [Proxy-to-master workflow](docs/proxy-to-master.md) and [sample project](examples/edit.json) |
+| Direct a film or cut a vertical loop | [Director’s cut](docs/directors-cut.md) and [workshop example](examples/teterow/README.md) |
+| Add a moving status band and centered captions | [Optional reel ticker](docs/reel-ticker.md) |
+
+### Edit with an agent
+
+Start with [AGENTS.md](AGENTS.md). Two portable skills describe how to review
+a long recording, plan a story and check an export. Open the relevant file in
+your editing agent with the repository available as context. For clients that
+discover skills in a local skills directory, link the individual folders there
+and keep the checkout available for the shared guides.
+
+- [pano360-longform](skills/pano360-longform/SKILL.md) · inventory, evidence,
+  chapter structure, shot selection, sound and delivery.
+- [pano360-reels](skills/pano360-reels/SKILL.md) · an independent vertical
+  story with a hook, payoff, fixed captions and a loop.
+
+Example brief for an agent with local file access:
+
+> Read the long-form skill and the director’s guide. Index the proxies in my
+> local shoot folder. Find a visible setback and its resolution. Show the
+> operator and the action, preserve the original sound, then render a 16:9
+> review cut and give me its source map. Keep everything local.
+
+The [story guide](docs/storytelling.md), [audio guide](docs/audio-and-asmr.md)
+and [review checklist](docs/quality-control.md) work for human editors too.
+The CLI renders your instructions. No AI account is needed to run it.
+
+### A single edit list for preview and master
+
+Copy [edit.json](examples/edit.json) into a private work directory and replace
+the filenames, frame rate, cut points and camera keys. From the repository root:
+
+```sh
+python3 pano360.py edit work/edit.json work/preview.mp4
+python3 pano360.py edit work/edit.json work/master.mp4 --master
+```
+
+The preview uses packed X5 LRV files at half the requested output dimensions.
+The master re-renders from the paired originals. Both modes also accept
+equirectangular video. Use aligned, constant-rate sources. Cuts can carry
+source audio or a separate full-length mix. The [format guide](docs/proxy-to-master.md)
+explains lens order, framing, limitations and the finishing pass.
+
 ## Features
 
 - **Direct `.insv` rendering**: no 8K intermediate export. Each frame is computed straight from the two fisheye
@@ -193,7 +244,10 @@ effects and other designed moves. Process one uncut shot at a time.
 
 - `"face"` only follows a face. It uses size and proximity, not identity.
 - `"architecture"` estimates one residual roll for a near-level street view
-  from multiple frames. It does not detect a sea horizon or correct perspective.
+  from multiple frames. Add `"lock_background":true` in an architecture
+  configuration to track a stationary textured area and reduce jitter.
+  See [camera direction](docs/camera-direction.md) for a complete example.
+  It does not detect a sea horizon or correct perspective.
 - `"framing": {"mode":"anchor","rect":[0.28,0.27,0.47,0.10],"reference_s":0.8,"target_y":0.30}`
   locks a textured region such as a sign. Select its left, top, width and height
   as fractions of the reference frame (default first frame). There is no OCR.
@@ -308,7 +362,8 @@ An 8K Studio export has only ~21 px/°, so zoom from the `.insv`, not from an ex
 
 - **Seam parallax**: objects closer than ~1 m (hands, head, table) show double edges at the seam, like with any
   two-lens camera (Studio hides this with optical flow). Plan the path so close things are not exactly at ±90°
-  to the side of the lenses.
+  to the side of the lenses. A smooth blend between the separately
+  projected views softens the transition. It cannot remove parallax.
 - Colours are the camera's raw colours (a bit stronger than Studio); no exposure matching between the lenses.
 - Rendering is slow: about 37 s of computing per second of video from `.insv` on an M1 Pro, half that from
   equirect sources, because `v360` rebuilds its remap table for every view change.

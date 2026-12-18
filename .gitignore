@@ -17,3 +17,16 @@ __pycache__/
 !docs/*.jpg
 !docs/*.png
 !docs/*.gif
+
+# Local editing inputs and optional detector weights
+*.onnx
+*.pcm
+*.wav
+*.m4a
+*.srt
+*.vtt
+*.f32
+*.npy
+*.local.json
+.env
+work/

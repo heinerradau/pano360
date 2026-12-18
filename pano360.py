@@ -4,6 +4,7 @@ without Insta360 Studio. Needs only the Python standard library + ffmpeg (+ Imag
 See README.md.
 
 Commands (German original name / English alias):
+  edit               PROJECT.json OUT.mp4         render a proxy cut or --master from the originals
   info               FILE                        format, camera, motion data, calibration, sharpness limit
   sehen  / view      FILE [--zeiten N] [--t S]   contact sheet (equirect with degree grid) + 12 flat look-around views
   bild   / frame     FILE OUT.png --t S --yaw Y --pitch P [--roll R] [--fov F]   one flat view as a still
@@ -88,7 +89,7 @@ def dfov_for(hfov, w, h):
 # ---------------------------------------------------------------- Quelle untersuchen
 def ffprobe(path):
     out = subprocess.run(['ffprobe', '-v', 'error', '-show_entries',
-                          'format=duration,size:stream=index,codec_type,codec_name,width,height,avg_frame_rate,nb_frames',
+                          'format=duration,size:stream=index,codec_type,codec_name,width,height,avg_frame_rate,duration,nb_frames',
                           '-of', 'json', str(path)], capture_output=True, text=True, check=True).stdout
     return json.loads(out)
 
@@ -132,13 +133,16 @@ class Quelle:
         self.path = Path(path)
         pr = ffprobe(self.path)
         vs = [s for s in pr['streams'] if s['codec_type'] == 'video']
-        self.dauer = float(pr['format']['duration'])
+        self.dauer = float(vs[0].get('duration') or pr['format']['duration'])
         num, den = vs[0]['avg_frame_rate'].split('/')
         self.fps = float(num) / float(den)
         self.ton = any(s['codec_type'] == 'audio' for s in pr['streams'])
-        if len(vs) >= 2 and vs[0]['width'] == vs[0]['height']:
-            self.art = 'insv'; self.linse = vs[0]['width']
-            self.trailer = insv_trailer(self.path)
+        self.packed = self.path.suffix.lower() == ".lrv"
+        if self.packed and (len(vs) != 1 or vs[0]["width"] != 2 * vs[0]["height"]):
+            raise ValueError("Expected one side-by-side dual-fisheye LRV stream")
+        if self.packed or (len(vs) >= 2 and vs[0]['width'] == vs[0]['height']):
+            self.art = 'insv'; self.linse = vs[0]['height']
+            self.trailer = None if self.packed else insv_trailer(self.path)
             self.kal = kalibrierung(self)
             # aufloesung in px/grad in der Linsenmitte (aequidistant nach Korrektur)
             self.px_grad = self.linse / self.kal['ih_fov']
@@ -165,10 +169,11 @@ def maske(q):
     """Weiche Ueberblendmaske der vorderen Linse im (entzerrten) Fischaugenbild: 1 innen, 0 ab Naht+Band."""
     k = q.kal; n = q.linse
     CACHE.mkdir(parents=True, exist_ok=True)
-    p = CACHE / f"maske_{n}_{k['ih_fov']:.3f}_{k['naht_grad']}_{k['band_grad']}.png"
+    p = CACHE / f"smooth_{n}_{k['ih_fov']:.3f}_{k['naht_grad']}_{k['band_grad']}.png"
     if not p.exists():
         half = k['ih_fov'] / 2; a = k['naht_grad'] + k['band_grad'] / 2; bnd = k['band_grad']
-        expr = f"255*clip(({a}-hypot(X-W/2\\,Y-H/2)/(W/2)*{half})/{bnd}\\,0\\,1)"
+        weight = f"clip(({a}-hypot(X-W/2\\,Y-H/2)/(W/2)*{half})/{bnd}\\,0\\,1)"
+        expr = f"st(0\\,{weight})\\;255*ld(0)*ld(0)*(3-2*ld(0))"
         subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'lavfi', '-i', f'color=black:s={n}x{n},format=gray',
                         '-vf', f"geq=lum='{expr}'", '-frames:v', '1', str(p)], check=True)
     return p
@@ -186,6 +191,15 @@ def winkel(q, basis, yaw, pitch, roll):
     l1 = compose((k['yaw1'], k['pitch1'], k['roll1']), vw)
     return [vw, l1]
 
+def lens_inputs(q, filters):
+    """X5 proxy packs rear then front. Project each lens before blending pixels."""
+    if not q.packed:
+        return filters
+    split = ("[0:v:0]split=2[left][right];"
+             "[left]crop=ih:ih:0:0[rear];[right]crop=ih:ih:iw-ih:0[front];")
+    return split + filters.replace("[0:v:0]", "[front]").replace("[0:v:1]", "[rear]")
+
+
 def graph(q, w, h, ss, start, interp, mit_cmd, proj='flat'):
     """filter_complex fuer flache Ausgabe w*ss x h*ss -> w x h. Eingaenge: 0=Quelle, 1=Maske (bei insv)."""
     W, H = w * ss, h * ss
@@ -197,19 +211,19 @@ def graph(q, w, h, ss, start, interp, mit_cmd, proj='flat'):
                 f"{vf}:reset_rot=1:interp={interp},scale={w}:{h}:flags=lanczos,setsar=1,format=yuv420p[out]")
     F = q.kal['ih_fov']
     a0, a1 = y0, p0  # Winkel Linse 0 und 1
-    return (f"[1:v]format=gray,loop=-1:1:0[m];"
+    return lens_inputs(q, (f"[1:v]format=gray,loop=-1:1:0[m];"
             f"[0:v:0]{lc(q)},format=yuva420p[l0a];[l0a][m]alphamerge,{cmd}"
             f"v360@v0=input=fisheye:ih_fov={F}:iv_fov={F}:output={proj}:w={W}:h={H}:yaw={a0[0]}:pitch={a0[1]}:roll={a0[2]}:"
             f"{vf}:reset_rot=1:interp={interp}[v0];"
             f"[0:v:1]{lc(q)},{cmd.replace('CMDFILE', 'CMDFILE1')}"
             f"v360@v1=input=fisheye:ih_fov={F}:iv_fov={F}:output={proj}:w={W}:h={H}:yaw={a1[0]}:pitch={a1[1]}:roll={a1[2]}:"
             f"{vf}:reset_rot=1:interp={interp}[v1];"
-            f"[v1][v0]overlay=format=auto,scale={w}:{h}:flags=lanczos,setsar=1,format=yuv420p[out]")
+            f"[v1][v0]overlay=format=auto,scale={w}:{h}:flags=lanczos,setsar=1,format=yuv420p[out]"))
 
 def eingaenge(q, ab=None, dauer=None):
-    a = ['-hwaccel', 'videotoolbox'] if sys.platform == 'darwin' else []
-    if ab: a += ['-ss', f'{ab:.3f}']
-    if dauer: a += ['-t', f'{dauer:.3f}']
+    a = ['-hwaccel', 'videotoolbox'] if sys.platform == 'darwin' and not os.getenv('PANO360_SOFTWARE_DECODE') else []
+    if ab: a += ['-ss', f'{math.floor(ab * 1_000_000) / 1_000_000:.6f}']
+    if dauer: a += ['-t', f'{dauer:.8f}']
     a += ['-i', str(q.path)]
     if q.art == 'insv':
         a += ['-i', str(maske(q))]
@@ -529,6 +543,7 @@ def equirect_bild(q, t, out, W=2048):
               f"v360=input=fisheye:ih_fov={F}:iv_fov={F}:output=e:w={W}:h={H}:interp=linear[v0];"
               f"[0:v:1]{lc(q)},v360=input=fisheye:ih_fov={F}:iv_fov={F}:output=e:w={W}:h={H}:"
               f"yaw={k['yaw1']}:pitch={k['pitch1']}:roll={k['roll1']}:interp=linear[v1];[v1][v0]overlay[out]")
+    fc = lens_inputs(q, fc)
     subprocess.run(['ffmpeg', '-v', 'error', '-y'] + eingaenge(q, t) + ['-filter_complex', fc, '-map', '[out]',
                     '-frames:v', '1', str(out)], check=True)
 
@@ -586,6 +601,7 @@ def stitch(q, out, W=7680, ab=None, dauer=None):
           f"v360=input=fisheye:ih_fov={F}:iv_fov={F}:output=e:w={W}:h={H}:interp=lanczos[v0];"
           f"[0:v:1]{lc(q)},v360=input=fisheye:ih_fov={F}:iv_fov={F}:output=e:w={W}:h={H}:"
           f"yaw={k['yaw1']}:pitch={k['pitch1']}:roll={k['roll1']}:interp=lanczos[v1];[v1][v0]overlay=format=auto,format=yuv420p[out]")
+    fc = lens_inputs(q, fc)
     subprocess.run(['ffmpeg', '-v', 'error', '-stats', '-y'] + eingaenge(q, ab, dauer) + ['-filter_complex', fc, '-map', '[out]',
                     '-map', '0:a:0?', '-c:a', 'aac'] + HEVC + ['-tag:v', 'hvc1', str(out)], check=True)
 
@@ -630,15 +646,26 @@ def main():
     a.add_argument('--breite', '--width', type=int, default=7680)
     a.add_argument('--ab', '--start', type=float); a.add_argument('--dauer', '--duration', type=float)
     a = sp.add_parser('naht', aliases=['seam'], help='re-calibrate the stitching seam for this file'); a.add_argument('datei'); a.add_argument('--t', type=float)
+    a = sp.add_parser("edit", help="render a cut from paired proxies or originals")
+    a.add_argument("project", type=Path)
+    a.add_argument("output", type=Path)
+    a.add_argument("--master", action="store_true", help="require original files")
+    a.add_argument("--ss", type=int, default=1)
     args = ap.parse_args()
+    if args.cmd == "edit":
+        from conform import export
+        export(args.project, args.output, args.master, args.ss)
+        return
     args.cmd = {'view': 'sehen', 'frame': 'bild', 'sequence': 'folge', 'seam': 'naht'}.get(args.cmd, args.cmd)
     q = Quelle(args.datei)
     if args.cmd == 'info':
         i = {'datei': str(q.path), 'art': q.art, 'dauer_s': round(q.dauer, 2), 'fps': round(q.fps, 3), 'ton': q.ton}
-        if q.art == 'insv':
+        if q.packed:
+            i.update(art='dual-fisheye-lrv', linsenbild_px=q.linse)
+        elif q.art == 'insv' and q.trailer:
             i.update({'linsenbild_px': q.linse, 'kamera': q.trailer['kamera'], 'firmware': q.trailer['firmware'],
                       'datenbloecke': q.trailer['bloecke'], 'kalibrierung': q.kal})
-        else:
+        elif q.art == 'equirect':
             i.update({'groesse': f'{q.w}x{q.h}'})
         i['schaerfe'] = schaerfe(q)
         print(json.dumps(i, indent=1, ensure_ascii=False))
@@ -655,6 +682,7 @@ def main():
         wh = format_groesse(args.format) if args.format else (None, None)
         folge(q, json_laden(args.vorlage), args.aus, ss=args.ss, crf=args.crf, w=wh[0], h=wh[1])
     elif args.cmd == 'naht':
+        if q.packed: ap.error("Calibrate the original dual-stream file instead")
         print(json.dumps(naht(q, args.t), indent=1))
     elif args.cmd == 'stitch':
         stitch(q, args.aus, args.breite, args.ab, args.dauer)

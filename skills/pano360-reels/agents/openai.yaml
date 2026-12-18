@@ -1,0 +1,4 @@
+interface:
+  display_name: "pano360 · reels"
+  short_description: "Plan and review 360° reels edits with pano360"
+  default_prompt: "Use $pano360-reels to cut a review version from my local 360° footage."
