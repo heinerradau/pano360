@@ -13,3 +13,14 @@ Work from the pano360 checkout. Read [the director’s guide](../../docs/directo
 5. Use [the ticker](../../docs/reel-ticker.md) only for a matching brief. Verify the snapshot, units and status colors. Let the top band enter after the hook. Keep important labels stationary with one continuous moving line. Remove it before the final loop when it competes with the image.
 6. Reserve the source frames immediately before the opening for the end. Match the view, zoom, movement and sound across the boundary. Do not duplicate the opening frame, add black or reset the atmosphere. Play the last two seconds into the first two, then watch twice uninterrupted. Inspect the final cut using [quality control](../../docs/quality-control.md).
 7. Deliver the requested file and any posting draft separately. Record a related-video target if supplied. Keep upload and publication separate from editing.
+
+
+## Source records and archive
+For each delivered edit, save a private source map identifying all original source files,
+source frame ranges, camera paths, project/version and associated sound, titles and captions.
+Use the frame-based `pano360.py edit` workflow, which writes an adjacent `.sources.json`.
+If another render or finishing workflow is used, explicitly document its sources and
+dependencies separately; do not imply the automatic map covers those passes. At month end
+combine all approved reel, weekly and monthly maps with `pano360.py archive`. Check missing
+originals, full paired camera files, finishing assets and two verified copies before any
+deletion. A map or file-existence check is not a verified backup. Keep maps private.
