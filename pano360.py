@@ -651,10 +651,24 @@ def main():
     a.add_argument("output", type=Path)
     a.add_argument("--master", action="store_true", help="require original files")
     a.add_argument("--ss", type=int, default=1)
+    a = sp.add_parser("archive", aliases=["archiv"], help="combine private edit source maps into an archive inventory")
+    a.add_argument("output", type=Path, help="new JSON inventory")
+    a.add_argument("maps", type=Path, nargs="+", help="source maps from completed edits")
     args = ap.parse_args()
+    if args.cmd in ("archive", "archiv"):
+        from archive_manifest import combine, write_new
+        write_new(args.output, combine(args.maps))
+        return
     if args.cmd == "edit":
         from conform import export
+        from archive_manifest import build, write_new
+        manifest = args.output.with_name(args.output.name + ".sources.json")
+        if manifest.exists():
+            raise FileExistsError(f"Source map already exists: {manifest}")
+        source_map = build(args.project, args.output, args.master)
         export(args.project, args.output, args.master, args.ss)
+        write_new(manifest, source_map)
+        print(f"Source map: {manifest}")
         return
     args.cmd = {'view': 'sehen', 'frame': 'bild', 'sequence': 'folge', 'seam': 'naht'}.get(args.cmd, args.cmd)
     q = Quelle(args.datei)
