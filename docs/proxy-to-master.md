@@ -58,3 +58,26 @@ and stereo PCM. Increase `--ss` to 2 for extra supersampling at higher cost.
 Review the exported frame count, sound sync and lens crossings before delivery.
 
 On macOS, set `PANO360_SOFTWARE_DECODE=1` when VideoToolbox is unavailable.
+
+## Private source maps and archive inventory
+
+A successful `edit` writes `OUTPUT.mp4.sources.json` next to the video. This private
+map contains a project snapshot, selected sources and frame ranges, camera paths,
+the separate audio mix when specified, and any detected horizon/calibration sidecars.
+It records whether the original existed when planned; it does not check file contents
+or verify a backup. A proxy export can reference an offline original. Existing maps
+are not overwritten.
+
+To gather all maps from daily reels, weekly films and the city film:
+
+```sh
+python3 pano360.py archive private/archive-inventory.json private/reel.mp4.sources.json private/film.mp4.sources.json
+```
+
+The inventory groups the source paths and ranges used, and flags originals that are
+currently unavailable. Include every final edit explicitly: unlisted edits and external
+finishing steps cannot be discovered. Independently document any standalone `render`,
+`sequence`, additional video, soundtrack, captions, graphics, and camera companion
+files. Verify complete original recordings and two independent copies before deleting
+anything. This command neither copies nor deletes files. Maps may contain private paths;
+keep them outside the public repository.
